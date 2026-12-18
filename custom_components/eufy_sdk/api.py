@@ -358,10 +358,11 @@ class EufySdkApiClient:
         """
         Take a fresh still from the camera and keep it as its "Last screen".
 
-        Wakes a battery camera (10-20 s), hence the long timeout. Returns the JPEG size;
+        Wakes a battery camera (10-20 s), and the bridge tries twice (the second try
+        waits up to 40 s for a keyframe), hence the long timeout. Returns the JPEG size;
         the image entity follows on the bridge's `lastScreenUpdated` nudge.
         """
-        return int((await self.rpc("screen.take", timeout=45, sn=sn)).get("bytes", 0))
+        return int((await self.rpc("screen.take", timeout=75, sn=sn)).get("bytes", 0))
 
     async def list_solix_devices(self) -> list[dict[str, Any]]:
         """Return the Anker Solix devices (empty if Solix isn't configured)."""
