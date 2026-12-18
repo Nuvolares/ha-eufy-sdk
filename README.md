@@ -108,6 +108,22 @@ Default works with the bare snapshot endpoint. Auto, Stored, and Live require a 
 containing [request-mode support](https://github.com/mega-yfue/ha-eufy-sdk-bridge/pull/79). Older
 bridge versions ignore the `mode` query and therefore use Default behaviour.
 
+## Fresh pictures for battery cameras
+
+A battery camera sleeps between events, so its card can show a picture that is hours old.
+Two things keep it current without waking it on a timer:
+
+- **Fresh picture on motion** (integration option, on by default): when a battery camera
+  detects motion, a person, a vehicle or a pet, the integration takes one picture from it,
+  at most once a minute per camera. The camera is awake for the event anyway. The picture
+  becomes the camera's **Last screen**, so its card shows the moment that mattered and the
+  Last screen entity says when.
+- **Take screenshot** button: one fresh picture on demand. The bridge (add-on 1.4.4 or newer)
+  gives a camera slow to wake a second, longer try.
+
+**Refresh battery camera stills (minutes)** still exists for a timed refresh, but each round
+wakes every battery camera, night included, so it is off by default.
+
 ## Migrating from `fuatakgun/eufy_security`
 
 Two things that cost real time when moving an existing setup across. Neither is a bug — they are

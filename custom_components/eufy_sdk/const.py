@@ -44,6 +44,11 @@ DEFAULT_LIVE_CODEC = LIVE_CODEC_H264_BATTERY
 CONF_STILL_REFRESH = "still_refresh_minutes"
 DEFAULT_STILL_REFRESH_MIN = 0
 
+# [fork] When a battery camera detects motion (a person, a vehicle, ...), take one
+# fresh still from it: it is awake for the event anyway. At most once a minute.
+CONF_MOTION_STILL = "motion_still"
+DEFAULT_MOTION_STILL = True
+
 # Options: how often the bridge polls the cloud for device state (minutes).
 # Drives both the bridge's cloud poll (config.set) and how often HA reads it.
 CONF_POLL_INTERVAL = "poll_interval_minutes"

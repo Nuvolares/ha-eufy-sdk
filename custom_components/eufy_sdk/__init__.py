@@ -37,6 +37,7 @@ from .const import (
 )
 from .coordinator import EufySdkDataUpdateCoordinator
 from .data import EufySdkData
+from .motion_still import async_setup_motion_still
 from .property_sync import apply_property_changed_event
 from .still_refresh import async_setup_still_refresh
 
@@ -270,6 +271,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: EufySdkConfigEntry) -> b
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     async_setup_still_refresh(hass, entry)
+    async_setup_motion_still(hass, entry)
     return True
 
 
