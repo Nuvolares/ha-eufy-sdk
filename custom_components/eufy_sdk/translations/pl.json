@@ -218,14 +218,16 @@
           "live_output_resolution": "Rozdzielczość obrazu na żywo",
           "live_codec": "Kodek podglądu na żywo",
           "still_refresh_minutes": "Odświeżanie zdjęć kamer na baterie (minuty)",
-          "motion_still": "Świeże zdjęcie przy ruchu"
+          "motion_still": "Świeże zdjęcie przy ruchu",
+          "wired_still_refresh_seconds": "Odświeżanie zdjęć kamer przewodowych (sekundy)"
         },
         "data_description": {
           "soc_refresh_seconds": "Jak często HA ponownie odczytuje z chmury limity rozładowania/ładowania Solarbanka, aby zmiana wprowadzona w aplikacji była widoczna na suwakach. Dotyczy tylko posiadaczy Solarbanka.",
           "live_output_resolution": "Używaj Full HD tam, gdzie trasa mediów to oferuje. Pozostałe kamery zachowują domyślne wyjście. Nie zmienia to jakości nagrywania ani ustawienia w aplikacji eufy.",
           "live_codec": "Kamery na baterie działają tylko przez WebRTC, a większość przeglądarek na komputerze nie odtwarza tam H.265. H.264 korzysta z kopii transkodowanej na żądanie przez mostek (obciąża procesor podczas oglądania). Wymaga mostka, który ją udostępnia; w przeciwnym razie używany jest strumień natywny.",
           "still_refresh_minutes": "Co tyle minut każda kamera na baterie jest na chwilę wybudzana po jedno świeże zdjęcie, po jednej kamerze naraz, aby jej obraz był aktualny. Każde odświeżenie zużywa trochę baterii; przeznaczone dla kamer solarnych. 0 = wyłączone (obraz zmienia się tylko przy zdarzeniach lub po podglądzie na żywo).",
-          "motion_still": "Gdy kamera na baterie wykryje ruch (osobę, pojazd, ...), pobierz z niej jedno świeże zdjęcie, najwyżej raz na minutę na kamerę. Kamera i tak jest wtedy wybudzona, więc kosztuje to mało baterii. Zdjęcie staje się ostatnim ekranem kamery, więc jej karta pokazuje ważny moment."
+          "motion_still": "Gdy kamera na baterie wykryje ruch (osobę, pojazd, ...), pobierz z niej jedno świeże zdjęcie, najwyżej raz na minutę na kamerę. Kamera i tak jest wtedy wybudzona, więc kosztuje to mało baterii. Zdjęcie staje się ostatnim ekranem kamery, więc jej karta pokazuje ważny moment.",
+          "wired_still_refresh_seconds": "Co tyle sekund pobierz jedno świeże zdjęcie z każdego obiektywu kamery przewodowej (PoE, dzwonek na transformatorze), po jednym obiektywie naraz, pomijając kamery oglądane właśnie na żywo. Ustaw Źródło zdjęcia kamery na Zapisany obraz, aby pulpity pokazywały te zdjęcia bez otwierania osobnego strumienia na żywo: NVR obsługuje naraz tylko kilka strumieni. Każde zdjęcie zajmuje NVR 5-7 s, więc wartości poniżej 15 liczą się jako 15. 0 = wyłączone."
         }
       }
     }

@@ -44,6 +44,14 @@ DEFAULT_LIVE_CODEC = LIVE_CODEC_H264_BATTERY
 CONF_STILL_REFRESH = "still_refresh_minutes"
 DEFAULT_STILL_REFRESH_MIN = 0
 
+# [fork] Every N seconds, take one fresh still from each wired camera lens, one lens
+# at a time (0 = off). Lets dashboards show stored stills (snapshot policy "stored")
+# that stay current, instead of live cards that hold NVR streams open all day.
+CONF_WIRED_STILL_REFRESH = "wired_still_refresh_seconds"
+DEFAULT_WIRED_STILL_REFRESH_SEC = 0
+# Shortest interval: one live still takes the NVR 5-7 s, so faster only queues up.
+MIN_WIRED_STILL_REFRESH_SEC = 15
+
 # [fork] When a battery camera detects motion (a person, a vehicle, ...), take one
 # fresh still from it: it is awake for the event anyway. At most once a minute.
 CONF_MOTION_STILL = "motion_still"

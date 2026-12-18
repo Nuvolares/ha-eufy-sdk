@@ -6,10 +6,16 @@ import unittest
 from typing import Any, Self
 from unittest.mock import AsyncMock, patch
 
+from custom_components.eufy_sdk.const import (
+    CONF_WIRED_STILL_REFRESH,
+    MIN_WIRED_STILL_REFRESH_SEC,
+)
 from custom_components.eufy_sdk.still_refresh import (
     LENS_GAP_S,
+    WIRED_LENS_GAP_S,
     refresh_stills,
     refresh_targets,
+    wired_refresh_seconds,
 )
 
 SLEEP = "custom_components.eufy_sdk.still_refresh.asyncio.sleep"
@@ -116,6 +122,59 @@ class StillRefreshTests(unittest.IsolatedAsyncioTestCase):
     async def test_a_failed_still_is_reported_not_raised(self):
         results = await refresh_stills(_Session(502), "h", 1, DEVICES)
         self.assertEqual(results, {SOLAR: False})
+
+    def test_wired_targets_are_reachable_idle_wired_cameras(self):
+        watched_wired = {**DEVICES[WIRED], "streaming": True}
+        offline_wired = {**DEVICES[WIRED], "availability": "unavailable"}
+        devices = {**DEVICES, "W2": watched_wired, "W3": offline_wired}
+        self.assertEqual(refresh_targets(devices, battery=False), [WIRED])
+        # The battery list is unchanged by the wired cameras.
+        self.assertEqual(refresh_targets(devices), [SOLAR])
+
+    async def test_wired_refresh_takes_every_lens_one_at_a_time(self):
+        views = [
+            {"view": 0, "id": WIRED, "snapshot": f"/snapshot/{WIRED}"},
+            {
+                "view": 1,
+                "id": f"{WIRED}_view_1",
+                "snapshot": f"/snapshot/{WIRED}?view=1",
+            },
+        ]
+        basement = "T8P10P0000000001"
+        devices = {
+            **DEVICES,
+            WIRED: {**DEVICES[WIRED], "views": views},
+            basement: {"codec": "camera", "power": "wired", "stream": "/stream/b"},
+        }
+        session = _Session()
+        with patch(SLEEP, new=AsyncMock()) as sleep:
+            results = await refresh_stills(
+                session, "h", 1, devices, battery=False, lens_gap_s=WIRED_LENS_GAP_S
+            )
+        self.assertEqual(
+            session.urls,
+            [
+                f"http://h:1/snapshot/{WIRED}?mode=live",
+                f"http://h:1/snapshot/{WIRED}?view=1&mode=live",
+                f"http://h:1/snapshot/{basement}?mode=live",
+            ],
+        )
+        self.assertEqual(session.peak, 1)
+        self.assertEqual(
+            results, {WIRED: True, f"{WIRED}_view_1": True, basement: True}
+        )
+        # Only between the two lenses of one camera, with the short wired gap.
+        gaps = [c.args for c in sleep.await_args_list if c.args != (0,)]
+        self.assertEqual(gaps, [(WIRED_LENS_GAP_S,)])
+
+    def test_wired_interval_is_off_at_zero_and_never_below_the_minimum(self):
+        self.assertEqual(wired_refresh_seconds({}), 0)
+        self.assertEqual(wired_refresh_seconds({CONF_WIRED_STILL_REFRESH: 0}), 0)
+        self.assertEqual(
+            wired_refresh_seconds({CONF_WIRED_STILL_REFRESH: 5}),
+            MIN_WIRED_STILL_REFRESH_SEC,
+        )
+        self.assertEqual(wired_refresh_seconds({CONF_WIRED_STILL_REFRESH: 30}), 30)
 
 
 if __name__ == "__main__":
