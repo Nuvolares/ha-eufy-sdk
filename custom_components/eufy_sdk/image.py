@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+from datetime import timedelta
 from http import HTTPStatus
 from typing import TYPE_CHECKING, Any
 
@@ -11,6 +12,7 @@ import aiohttp
 from homeassistant.components.image import ImageEntity
 from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.util import dt as dt_util
 
 from .const import CONF_HOST, CONF_PORT, EVENT_TYPE
@@ -18,6 +20,8 @@ from .entity import EufySdkDeviceEntity
 from .pushmap import EVENT_IMAGE_REFRESH, LAST_SCREEN_REFRESH, THUMBNAIL_EVENTS
 
 if TYPE_CHECKING:
+    from datetime import datetime
+
     from homeassistant.core import Event, HomeAssistant
     from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
@@ -25,6 +29,9 @@ if TYPE_CHECKING:
     from .data import EufySdkConfigEntry
 
 # Bridge device events are re-fired on the HA bus under this type (see __init__.py).
+
+# How often an extra lens's kept picture is re-read: the bridge announces none of them.
+VIEW_SCREEN_READ_S = 15
 
 
 async def async_setup_entry(
@@ -253,8 +260,9 @@ class EufySdkViewLastScreenImage(EufySdkLastScreenImage):
     is when that lens's picture was taken, so a dashboard can show its real age.
 
     Reading it never touches the camera, and the bridge announces only the main
-    lens's new pictures. So this one also re-reads on the coordinator poll; the time
-    moves only when the bytes change.
+    lens's new pictures. So this one also re-reads every `VIEW_SCREEN_READ_S`
+    seconds (the device poll is minutes apart); the time moves only when the bytes
+    change.
     """
 
     _attr_translation_key = "last_screen_view"
@@ -285,8 +293,16 @@ class EufySdkViewLastScreenImage(EufySdkLastScreenImage):
         ):
             self.hass.async_create_task(self._refresh())
 
+    async def async_added_to_hass(self) -> None:
+        """Also re-read the lens's kept picture on a short timer."""
+        await super().async_added_to_hass()
+        self.async_on_remove(
+            async_track_time_interval(
+                self.hass, self._tick, timedelta(seconds=VIEW_SCREEN_READ_S)
+            )
+        )
+
     @callback
-    def _handle_coordinator_update(self) -> None:
+    def _tick(self, _now: datetime) -> None:
         """Re-read the lens's kept picture (a disk read on the bridge, no wake)."""
         self.hass.async_create_task(self._refresh())
-        EufySdkDeviceEntity._handle_coordinator_update(self)  # noqa: SLF001

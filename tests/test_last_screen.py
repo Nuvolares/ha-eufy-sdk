@@ -130,7 +130,7 @@ class ViewLastScreenTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(len(dual), 1)
             self.assertFalse(any(isinstance(e, kind) for e in single))
 
-    async def test_image_reads_the_lens_and_follows_poll_and_nudges(self) -> None:
+    async def test_image_reads_the_lens_on_its_timer_and_nudges(self) -> None:
         hass = Mock()
         image = EufySdkViewLastScreenImage(
             hass, _coordinator({"CAM1": DUAL}), "CAM1", "bridge", 3000, VIEW
@@ -144,10 +144,7 @@ class ViewLastScreenTests(unittest.IsolatedAsyncioTestCase):
         hass.async_create_task.assert_not_called()
         for sn in ("CAM1", "CAM1_view_1"):
             image._handle_event(_event(sn, LAST_SCREEN_REFRESH))
-        with patch(
-            "custom_components.eufy_sdk.entity.CoordinatorEntity._handle_coordinator_update"
-        ):
-            image._handle_coordinator_update()
+        image._tick(None)
         self.assertEqual(hass.async_create_task.call_count, 3)
         for call in hass.async_create_task.call_args_list:
             call.args[0].close()
@@ -164,8 +161,15 @@ class ViewLastScreenTests(unittest.IsolatedAsyncioTestCase):
                 "custom_components.eufy_sdk.button.request_stills",
                 AsyncMock(return_value={"CAM1_view_1": True}),
             ) as stills,
+            patch.object(
+                EufyTakeViewScreenshotButton,
+                "_saved_at",
+                AsyncMock(side_effect=["t1", "t1", "t2"]),
+            ),
         ):
             await button.async_press()
+        # The first still left the kept picture as it was: one more try.
+        self.assertEqual(stills.await_count, 2)
         self.assertEqual(
             stills.await_args.args[1:],
             ("bridge", 3000, [("CAM1_view_1", "CAM1", "/snapshot/CAM1_view_1")]),
@@ -183,11 +187,16 @@ class ViewLastScreenTests(unittest.IsolatedAsyncioTestCase):
             patch("custom_components.eufy_sdk.button.async_get_clientsession"),
             patch(
                 "custom_components.eufy_sdk.button.request_stills",
-                AsyncMock(return_value={"CAM1_view_1": False}),
+                AsyncMock(return_value={"CAM1_view_1": True}),
+            ) as stills,
+            patch.object(
+                EufyTakeViewScreenshotButton, "_saved_at", AsyncMock(return_value="t1")
             ),
             self.assertRaises(HomeAssistantError),
         ):
             await button.async_press()
+        # A 200 that only served the old picture is no success.
+        self.assertEqual(stills.await_count, 2)
         button.hass.bus.async_fire.assert_not_called()
 
 

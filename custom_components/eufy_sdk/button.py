@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+from http import HTTPStatus
 from typing import TYPE_CHECKING, Any
 
+import aiohttp
 from homeassistant.components.button import ButtonDeviceClass, ButtonEntity
 from homeassistant.const import EntityCategory
 from homeassistant.exceptions import HomeAssistantError
@@ -15,6 +17,9 @@ from .entity import EufySdkDeviceEntity, has_capability
 from .image import extra_views
 from .pushmap import LAST_SCREEN_REFRESH
 from .still_refresh import request_stills
+
+# A battery camera's first live still often fails while it wakes; the second works.
+VIEW_SCREENSHOT_TRIES = 2
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
@@ -197,24 +202,48 @@ class EufyTakeViewScreenshotButton(EufySdkDeviceEntity, ButtonEntity):
         self._attr_translation_placeholders = {"view": str(self._view)}
 
     async def async_press(self) -> None:
-        """Ask the bridge for a live still of this lens, then nudge its image."""
+        """
+        Ask the bridge for a live still of this lens, then nudge its image.
+
+        The bridge answers 200 with the old kept picture when the live still failed,
+        so success is judged by the kept picture's time moving. A battery camera's
+        first try often fails while it wakes; by the second it is awake.
+        """
         data = self.coordinator.config_entry.data
-        results = await request_stills(
-            async_get_clientsession(self.hass),
-            data[CONF_HOST],
-            data[CONF_PORT],
-            [(self._view_id, self._sn, self._snapshot_path)],
-            lens_gap_s=0,
+        host, port = data[CONF_HOST], data[CONF_PORT]
+        session = async_get_clientsession(self.hass)
+        before = await self._saved_at(session, host, port)
+        request = (self._view_id, self._sn, self._snapshot_path)
+        for _ in range(VIEW_SCREENSHOT_TRIES):
+            results = await request_stills(session, host, port, [request], lens_gap_s=0)
+            if results.get(self._view_id) and (
+                await self._saved_at(session, host, port) != before
+            ):
+                self.hass.bus.async_fire(
+                    EVENT_TYPE,
+                    {"deviceSn": self._view_id, "event": LAST_SCREEN_REFRESH},
+                )
+                return
+        raise HomeAssistantError(
+            translation_domain=DOMAIN,
+            translation_key="view_screenshot_failed",
+            translation_placeholders={"view": str(self._view)},
         )
-        if not results.get(self._view_id):
-            raise HomeAssistantError(
-                translation_domain=DOMAIN,
-                translation_key="view_screenshot_failed",
-                translation_placeholders={"view": str(self._view)},
-            )
-        self.hass.bus.async_fire(
-            EVENT_TYPE, {"deviceSn": self._view_id, "event": LAST_SCREEN_REFRESH}
-        )
+
+    async def _saved_at(
+        self, session: aiohttp.ClientSession, host: str, port: int
+    ) -> str | None:
+        """Return when the bridge kept this lens's picture, or None if none yet."""
+        url = f"http://{host}:{port}/last-screen/{self._view_id}"
+        try:
+            async with session.get(
+                url, timeout=aiohttp.ClientTimeout(total=15)
+            ) as resp:
+                if resp.status != HTTPStatus.OK:
+                    return None
+                return resp.headers.get("x-saved-at")
+        except (TimeoutError, aiohttp.ClientError, OSError):
+            return None
 
 
 class EufySdkPtzButton(EufySdkDeviceEntity, ButtonEntity):
