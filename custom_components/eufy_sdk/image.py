@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 from http import HTTPStatus
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import aiohttp
 from homeassistant.components.image import ImageEntity
@@ -44,7 +44,26 @@ async def async_setup_entry(
             for sn in cameras
             if coordinator.data[sn].get("lastScreen")
         ]
+        + [
+            EufySdkViewLastScreenImage(hass, coordinator, sn, host, port, view)
+            for sn in cameras
+            if coordinator.data[sn].get("lastScreen")
+            for view in extra_views(coordinator.data[sn])
+        ]
     )
+
+
+def extra_views(record: dict[str, Any]) -> list[dict[str, Any]]:
+    """
+    Return the lenses of a camera besides its main one (the PTZ lens of an S4).
+
+    Each keeps its own picture on the bridge, under the view's own id.
+    """
+    return [
+        view
+        for view in record.get("views") or []
+        if view.get("view") and view.get("id") and view.get("snapshot")
+    ]
 
 
 class EufySdkEventImage(EufySdkDeviceEntity, ImageEntity):
@@ -223,3 +242,51 @@ class EufySdkLastScreenImage(EufySdkEventImage):
             return await resp.read()
         except (aiohttp.ClientError, TimeoutError):
             return None
+
+
+class EufySdkViewLastScreenImage(EufySdkLastScreenImage):
+    """
+    The newest picture of a camera's second lens ("Last screen view 1").
+
+    The bridge keeps one picture per lens, under the view's own id: from live viewing
+    that lens, the wired still timer, or the "Take Screenshot view" button. Its time
+    is when that lens's picture was taken, so a dashboard can show its real age.
+
+    Reading it never touches the camera, and the bridge announces only the main
+    lens's new pictures. So this one also re-reads on the coordinator poll; the time
+    moves only when the bytes change.
+    """
+
+    _attr_translation_key = "last_screen_view"
+
+    def __init__(  # noqa: PLR0913, PLR0917 - the base address arguments plus the view
+        self,
+        hass: HomeAssistant,
+        coordinator: EufySdkDataUpdateCoordinator,
+        sn: str,
+        host: str,
+        port: int,
+        view: dict[str, Any],
+    ) -> None:
+        """Bind to a camera serial, the bridge address and one extra lens."""
+        super().__init__(hass, coordinator, sn, host, port)
+        self._view_id = view["id"]
+        self._attr_unique_id = f"{sn}_last_screen_view_{view['view']}"
+        self._attr_translation_placeholders = {"view": str(view["view"])}
+        self._url = f"http://{host}:{port}/last-screen/{self._view_id}"
+
+    @callback
+    def _handle_event(self, event: Event) -> None:
+        """Re-pull on a last-screen nudge for this camera or this lens."""
+        data = event.data
+        if data.get("event") == LAST_SCREEN_REFRESH and data.get("deviceSn") in (
+            self._sn,
+            self._view_id,
+        ):
+            self.hass.async_create_task(self._refresh())
+
+    @callback
+    def _handle_coordinator_update(self) -> None:
+        """Re-read the lens's kept picture (a disk read on the bridge, no wake)."""
+        self.hass.async_create_task(self._refresh())
+        EufySdkDeviceEntity._handle_coordinator_update(self)  # noqa: SLF001

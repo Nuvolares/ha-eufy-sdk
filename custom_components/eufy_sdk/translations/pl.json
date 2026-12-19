@@ -38,6 +38,9 @@
       },
       "take_screenshot": {
         "name": "Zrób zrzut ekranu"
+      },
+      "take_screenshot_view": {
+        "name": "Zrób zrzut ekranu widoku {view}"
       }
     },
     "event": {
@@ -83,6 +86,9 @@
       },
       "last_screen": {
         "name": "Ostatni widok"
+      },
+      "last_screen_view": {
+        "name": "Ostatni widok {view}"
       }
     },
     "select": {
@@ -235,6 +241,9 @@
   "exceptions": {
     "preset_empty": {
       "message": "Zapisana pozycja {slot} jest pusta. Najpierw zapisz w niej położenie w aplikacji eufy."
+    },
+    "view_screenshot_failed": {
+      "message": "Widok {view} nie zwrócił obrazu. Rejestrator może być zajęty innymi strumieniami; spróbuj ponownie za chwilę."
     }
   },
   "device_automation": {

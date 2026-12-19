@@ -7,10 +7,14 @@ from typing import TYPE_CHECKING, Any
 from homeassistant.components.button import ButtonDeviceClass, ButtonEntity
 from homeassistant.const import EntityCategory
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from . import presets
-from .const import DOMAIN
+from .const import CONF_HOST, CONF_PORT, DOMAIN, EVENT_TYPE
 from .entity import EufySdkDeviceEntity, has_capability
+from .image import extra_views
+from .pushmap import LAST_SCREEN_REFRESH
+from .still_refresh import request_stills
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
@@ -60,6 +64,14 @@ async def async_setup_entry(
         EufyTakeScreenshotButton(coordinator, sn)
         for sn, dev in coordinator.data.items()
         if dev.get("lastScreen")
+    )
+    # [fork] And one per extra lens (the PTZ lens of an S4): `screen.take` stills only
+    # the main lens, so the second lens gets its own button.
+    entities.extend(
+        EufyTakeViewScreenshotButton(coordinator, sn, view)
+        for sn, dev in coordinator.data.items()
+        if dev.get("stream") and dev.get("lastScreen")
+        for view in extra_views(dev)
     )
     # The d-pad and the preset actions, gated on the `ptz` capability the bridge
     # reports: a fixed camera has no `ptz` surface, so the bridge would refuse every
@@ -157,6 +169,52 @@ class EufyTakeScreenshotButton(EufySdkDeviceEntity, ButtonEntity):
         """Ask the bridge for a fresh still (wakes a battery camera)."""
         client = self.client
         await client.take_screenshot(self._sn)
+
+
+class EufyTakeViewScreenshotButton(EufySdkDeviceEntity, ButtonEntity):
+    """
+    Take a fresh still from one extra lens of a camera (the PTZ lens of an S4).
+
+    The bridge keeps it as that lens's picture: the lens's camera tile and its
+    "Last screen view" image show it. Wakes a battery camera, like the main button.
+    """
+
+    _attr_icon = "mdi:camera"
+    _attr_translation_key = "take_screenshot_view"
+
+    def __init__(
+        self,
+        coordinator: EufySdkDataUpdateCoordinator,
+        sn: str,
+        view: dict[str, Any],
+    ) -> None:
+        """Bind to a camera serial and one of its extra lenses."""
+        super().__init__(coordinator, sn)
+        self._view = view["view"]
+        self._view_id = view["id"]
+        self._snapshot_path = view["snapshot"]
+        self._attr_unique_id = f"{sn}_take_screenshot_view_{self._view}"
+        self._attr_translation_placeholders = {"view": str(self._view)}
+
+    async def async_press(self) -> None:
+        """Ask the bridge for a live still of this lens, then nudge its image."""
+        data = self.coordinator.config_entry.data
+        results = await request_stills(
+            async_get_clientsession(self.hass),
+            data[CONF_HOST],
+            data[CONF_PORT],
+            [(self._view_id, self._sn, self._snapshot_path)],
+            lens_gap_s=0,
+        )
+        if not results.get(self._view_id):
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="view_screenshot_failed",
+                translation_placeholders={"view": str(self._view)},
+            )
+        self.hass.bus.async_fire(
+            EVENT_TYPE, {"deviceSn": self._view_id, "event": LAST_SCREEN_REFRESH}
+        )
 
 
 class EufySdkPtzButton(EufySdkDeviceEntity, ButtonEntity):

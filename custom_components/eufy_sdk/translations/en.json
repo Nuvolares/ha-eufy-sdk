@@ -38,6 +38,9 @@
       },
       "take_screenshot": {
         "name": "Take Screenshot"
+      },
+      "take_screenshot_view": {
+        "name": "Take Screenshot view {view}"
       }
     },
     "event": {
@@ -83,6 +86,9 @@
       },
       "last_screen": {
         "name": "Last screen"
+      },
+      "last_screen_view": {
+        "name": "Last screen view {view}"
       }
     },
     "select": {
@@ -235,6 +241,9 @@
   "exceptions": {
     "preset_empty": {
       "message": "Preset {slot} has no stored position. Save one there from the eufy app first."
+    },
+    "view_screenshot_failed": {
+      "message": "View {view} gave no picture. The NVR may be busy with other streams; try again in a moment."
     }
   },
   "device_automation": {
