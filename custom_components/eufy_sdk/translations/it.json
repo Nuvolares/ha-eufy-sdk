@@ -38,6 +38,9 @@
       },
       "take_screenshot": {
         "name": "Scatta screenshot"
+      },
+      "package_picked_up": {
+        "name": "Pacco ritirato"
       }
     },
     "event": {
@@ -151,7 +154,11 @@
         "title": "Opzioni del bridge eufy",
         "description": "Ogni quanto il bridge interroga il cloud eufy per conoscere lo stato dei dispositivi. Un intervallo breve dà dati più aggiornati ma aumenta il traffico verso il cloud, che comunque si aggiorna solo ogni pochi minuti.",
         "data": {
-          "poll_interval_minutes": "Intervallo di interrogazione del cloud (minuti)"
+          "poll_interval_minutes": "Intervallo di interrogazione del cloud (minuti)",
+          "package_doors": "Porte che azzerano l'avviso pacco"
+        },
+        "data_description": {
+          "package_doors": "Il campanello non segnala sempre il ritiro di un pacco. Quando una di queste porte viene aperta, anche il sensore Pacco si spegne."
         }
       }
     }

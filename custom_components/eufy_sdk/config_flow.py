@@ -21,6 +21,7 @@ from .const import (
     CONF_LIVE_CODEC,
     CONF_LIVE_OUTPUT_RESOLUTION,
     CONF_MOTION_STILL,
+    CONF_PACKAGE_DOORS,
     CONF_POLL_INTERVAL,
     CONF_PORT,
     CONF_SOC_REFRESH,
@@ -491,6 +492,7 @@ class EufySdkOptionsFlow(config_entries.OptionsFlowWithReload):
         wired_still_refresh = self.config_entry.options.get(
             CONF_WIRED_STILL_REFRESH, DEFAULT_WIRED_STILL_REFRESH_SEC
         )
+        package_doors = self.config_entry.options.get(CONF_PACKAGE_DOORS, [])
         return self.async_show_form(
             step_id="init",
             data_schema=vol.Schema(
@@ -534,6 +536,20 @@ class EufySdkOptionsFlow(config_entries.OptionsFlowWithReload):
                             step=5,
                             unit_of_measurement="s",
                             mode=selector.NumberSelectorMode.BOX,
+                        ),
+                    ),
+                    vol.Optional(
+                        CONF_PACKAGE_DOORS, default=package_doors
+                    ): selector.EntitySelector(
+                        selector.EntitySelectorConfig(
+                            filter=[
+                                {
+                                    "domain": "binary_sensor",
+                                    "device_class": ["door", "opening"],
+                                },
+                                {"domain": "lock"},
+                            ],
+                            multiple=True,
                         ),
                     ),
                     vol.Required(

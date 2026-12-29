@@ -10,9 +10,16 @@ from homeassistant.components.button import ButtonDeviceClass, ButtonEntity
 from homeassistant.const import EntityCategory
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.dispatcher import async_dispatcher_send
 
 from . import presets
-from .const import CONF_HOST, CONF_PORT, DOMAIN, EVENT_TYPE
+from .const import (
+    CONF_HOST,
+    CONF_PORT,
+    DOMAIN,
+    EVENT_TYPE,
+    SIGNAL_PACKAGE_PICKED_UP,
+)
 from .entity import EufySdkDeviceEntity, has_capability
 from .image import extra_views
 from .pushmap import LAST_SCREEN_REFRESH
@@ -78,6 +85,12 @@ async def async_setup_entry(
         if dev.get("stream") and dev.get("lastScreen")
         for view in extra_views(dev)
     )
+    # [fork] "Package Picked Up" per doorbell: clears its Package sensor by hand.
+    entities.extend(
+        EufyPackagePickedUpButton(coordinator, sn)
+        for sn, dev in coordinator.data.items()
+        if "doorbell" in dev.get("capabilities", [])
+    )
     # The d-pad and the preset actions, gated on the `ptz` capability the bridge
     # reports: a fixed camera has no `ptz` surface, so the bridge would refuse every
     # verb and the buttons would sit there as dead controls.
@@ -139,6 +152,22 @@ class EufySdkOpenLidButton(EufySdkDeviceEntity, ButtonEntity):
         """Ask the bridge to open the lid."""
         client = self.client
         await client.action(self._sn, "openLid")
+
+
+class EufyPackagePickedUpButton(EufySdkDeviceEntity, ButtonEntity):
+    """Clear the doorbell's Package sensor when no "package taken" push arrived."""
+
+    _attr_icon = "mdi:package-variant"
+    _attr_translation_key = "package_picked_up"
+
+    def __init__(self, coordinator: EufySdkDataUpdateCoordinator, sn: str) -> None:
+        """Bind to a doorbell serial."""
+        super().__init__(coordinator, sn)
+        self._attr_unique_id = f"{sn}_package_picked_up"
+
+    async def async_press(self) -> None:
+        """Tell the Package sensor of this doorbell."""
+        async_dispatcher_send(self.hass, SIGNAL_PACKAGE_PICKED_UP.format(self._sn))
 
 
 class EufyRefreshEventButton(EufySdkDeviceEntity, ButtonEntity):

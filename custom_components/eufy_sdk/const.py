@@ -48,6 +48,10 @@ DEFAULT_STILL_REFRESH_MIN = 0
 # at a time (0 = off). Lets dashboards show stored stills (snapshot policy "stored")
 # that stay current, instead of live cards that hold NVR streams open all day.
 CONF_WIRED_STILL_REFRESH = "wired_still_refresh_seconds"
+# [fork] Doors whose opening means a delivered package was brought in.
+CONF_PACKAGE_DOORS = "package_doors"
+# Dispatcher signal of the "Package picked up" button, one per doorbell serial.
+SIGNAL_PACKAGE_PICKED_UP = f"{DOMAIN}_package_picked_up_{{}}"
 DEFAULT_WIRED_STILL_REFRESH_SEC = 0
 # Shortest interval: one live still takes the NVR 5-7 s, so faster only queues up.
 MIN_WIRED_STILL_REFRESH_SEC = 15

@@ -10,11 +10,15 @@ from homeassistant.components.binary_sensor import (
 )
 from homeassistant.const import STATE_ON, EntityCategory
 from homeassistant.core import callback
-from homeassistant.helpers.event import async_call_later
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
+from homeassistant.helpers.event import (
+    async_call_later,
+    async_track_state_change_event,
+)
 from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import EVENT_TYPE
+from .const import CONF_PACKAGE_DOORS, EVENT_TYPE, SIGNAL_PACKAGE_PICKED_UP
 from .coordinator import EufySdkDataUpdateCoordinator
 from .entity import (
     EufySdkDeviceEntity,
@@ -31,8 +35,13 @@ from .pushmap import (
     PUSH_BINARY_SENSORS,
 )
 
+# Changes that mean a door was opened; coming back from "unavailable" is not one.
+DOOR_OPENED = frozenset(
+    {("off", "on"), ("locked", "unlocked"), ("unlocking", "unlocked")}
+)
+
 if TYPE_CHECKING:
-    from homeassistant.core import Event, HomeAssistant
+    from homeassistant.core import Event, EventStateChangedData, HomeAssistant
     from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
     from .data import EufySdkConfigEntry
@@ -305,6 +314,34 @@ class EufyPackageBinarySensor(EufySdkDeviceEntity, BinarySensorEntity, RestoreEn
         if last is not None:
             self._attr_is_on = last.state == STATE_ON
         self.async_on_remove(self.hass.bus.async_listen(EVENT_TYPE, self._handle_event))
+        # [fork] The doorbell does not always send "taken": the button and an opened
+        # door clear the sensor too.
+        self.async_on_remove(
+            async_dispatcher_connect(
+                self.hass, SIGNAL_PACKAGE_PICKED_UP.format(self._sn), self._picked_up
+            )
+        )
+        doors = self.coordinator.config_entry.options.get(CONF_PACKAGE_DOORS) or []
+        if doors:
+            self.async_on_remove(
+                async_track_state_change_event(self.hass, doors, self._handle_door)
+            )
+
+    @callback
+    def _picked_up(self) -> None:
+        """Clear the sensor; nothing to write when no package was waiting."""
+        if self._attr_is_on:
+            self._attr_is_on = False
+            self.async_write_ha_state()
+
+    @callback
+    def _handle_door(self, event: Event[EventStateChangedData]) -> None:
+        """Clear when a door goes from closed to open (or a lock is unlocked)."""
+        old, new = event.data["old_state"], event.data["new_state"]
+        if old is None or new is None:
+            return
+        if (old.state, new.state) in DOOR_OPENED:
+            self._picked_up()
 
     @callback
     def _handle_event(self, event: Event) -> None:
