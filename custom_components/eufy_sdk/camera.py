@@ -20,10 +20,14 @@ from .const import (
     CONF_BATTERY_TWO_WAY_AUDIO,
     CONF_GO2RTC_RTSP_PORT,
     CONF_HOST,
+    CONF_LIVE_CODEC,
     CONF_LIVE_OUTPUT_RESOLUTION,
     CONF_PORT,
     DEFAULT_GO2RTC_RTSP_PORT,
+    DEFAULT_LIVE_CODEC,
     DOMAIN,
+    LIVE_CODEC_H264_ALL,
+    LIVE_CODEC_H264_BATTERY,
 )
 from .entity import can_talk, device_offline
 from .preload import async_check_preload, on_battery_power
@@ -60,6 +64,7 @@ async def async_setup_entry(
             view=view,
             output_resolution=entry.options.get(CONF_LIVE_OUTPUT_RESOLUTION),
             battery_two_way_audio=entry.options.get(CONF_BATTERY_TWO_WAY_AUDIO, False),
+            live_codec=entry.options.get(CONF_LIVE_CODEC, DEFAULT_LIVE_CODEC),
         )
         for sn, dev in coordinator.data.items()
         if dev.get("stream")
@@ -116,6 +121,7 @@ class EufySdkCamera(CoordinatorEntity["EufySdkDataUpdateCoordinator"], Camera):
         view: dict[str, Any] | None = None,
         output_resolution: str | None = None,
         battery_two_way_audio: bool = False,
+        live_codec: str = DEFAULT_LIVE_CODEC,
     ) -> None:
         """Bind to a device serial + the bridge address."""
         CoordinatorEntity.__init__(self, coordinator)
@@ -148,6 +154,7 @@ class EufySdkCamera(CoordinatorEntity["EufySdkDataUpdateCoordinator"], Camera):
             or f"/stream/{sn}"
         )
         self._snapshot_path = source["snapshot"] if source else None
+        self._live_codec = live_codec
         self._attr_unique_id = (
             f"{sn}_camera" if self._view == 0 else f"{sn}_camera_view_{self._view}"
         )
@@ -224,6 +231,8 @@ class EufySdkCamera(CoordinatorEntity["EufySdkDataUpdateCoordinator"], Camera):
         """
         if not on_battery_power(self.coordinator.data.get(self._sn)):
             return True
+        if self.live_stream_id != self._stream_id:
+            return True  # [fork] the bridge's H.264 twin exists as a restream only
         return self._restream_audio() or (
             self._battery_two_way_audio and self._talk_backchannel()
         )
@@ -265,6 +274,9 @@ class EufySdkCamera(CoordinatorEntity["EufySdkDataUpdateCoordinator"], Camera):
         live view then waits on the restream like a mains camera's. A camera that offers
         two-way audio asks for the restream with ``?backchannel=1``: the bridge's go2rtc
         adds the talk track only to a request that names it.
+
+        [fork] When the live-codec option picks the bridge's H.264 twin for this camera,
+        that restream is read instead, on battery cameras too.
         """
         record = self.coordinator.data.get(self._sn)
         if not self._reads_restream():
@@ -272,7 +284,7 @@ class EufySdkCamera(CoordinatorEntity["EufySdkDataUpdateCoordinator"], Camera):
             if not self._h264_live(record):
                 return feed
             return _h264_source(feed, (record or {}).get("transcodeH264"))
-        url = f"rtsp://{self._host}:{self._rtsp_port}/{self._stream_id}"
+        url = f"rtsp://{self._host}:{self._rtsp_port}/{self.live_stream_id}"
         return f"{url}?backchannel=1" if self._two_way_audio() else url
 
     def _h264_live(self, record: dict | None) -> bool:
@@ -281,6 +293,24 @@ class EufySdkCamera(CoordinatorEntity["EufySdkDataUpdateCoordinator"], Camera):
             self.coordinator.config_entry.runtime_data, "h264_live", {}
         ).get(self._sn)
         return chosen if isinstance(chosen, bool) else h264_live_default(record)
+
+    @property
+    def live_stream_id(self) -> str:
+        """
+        The go2rtc stream this camera hands Home Assistant.
+
+        [fork] The bridge's H.264 twin when the live-codec option picks it for this
+        camera and the bridge advertises one (`h264Suffix`), else the native stream.
+        """
+        record = self.coordinator.data.get(self._sn) or {}
+        suffix = record.get("h264Suffix")
+        if not isinstance(suffix, str) or not suffix:
+            return self._stream_id
+        if self._live_codec == LIVE_CODEC_H264_ALL or (
+            self._live_codec == LIVE_CODEC_H264_BATTERY and on_battery_power(record)
+        ):
+            return f"{self._stream_id}{suffix}"
+        return self._stream_id
 
     async def async_create_stream(self) -> Stream | None:
         """

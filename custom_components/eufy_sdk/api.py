@@ -360,12 +360,13 @@ class EufySdkApiClient:
         """
         Take a fresh still from the camera and keep it as its "Last screen".
 
-        Wakes a battery camera (10-20 s), hence the long timeout. Returns the JPEG size;
+        Wakes a battery camera (10-20 s), and the bridge tries twice (the second try
+        waits up to 40 s for a keyframe), hence the long timeout. Returns the JPEG size;
         the image entity follows on the bridge's `lastScreenUpdated` nudge.
         """
         selection = {"view": view} if view != 0 else {}
         return int(
-            (await self.rpc("screen.take", timeout=45, sn=sn, **selection)).get(
+            (await self.rpc("screen.take", timeout=75, sn=sn, **selection)).get(
                 "bytes", 0
             )
         )

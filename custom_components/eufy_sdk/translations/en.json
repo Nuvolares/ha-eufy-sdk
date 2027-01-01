@@ -53,6 +53,9 @@
       },
       "take_screenshot_view": {
         "name": "Take Screenshot (View {view})"
+      },
+      "package_picked_up": {
+        "name": "Package Picked Up"
       }
     },
     "event": {
@@ -265,12 +268,22 @@
           "poll_interval_minutes": "Cloud poll interval (minutes)",
           "soc_refresh_seconds": "Solarbank SOC-limit refresh (seconds)",
           "live_output_resolution": "Live video output resolution",
-          "battery_two_way_audio": "Two-way audio on battery cameras"
+          "battery_two_way_audio": "Two-way audio on battery cameras",
+          "live_codec": "Live view codec",
+          "still_refresh_minutes": "Refresh battery camera stills (minutes)",
+          "motion_still": "Fresh picture on motion",
+          "wired_still_refresh_seconds": "Refresh wired camera stills (seconds)",
+          "package_doors": "Doors that clear the package alert"
         },
         "data_description": {
           "soc_refresh_seconds": "How often HA re-reads a Solarbank's discharge/charge limits from the cloud, so an app-side change reflects on the sliders. Only applies if you have a Solarbank.",
           "live_output_resolution": "Use Full HD on media routes that advertise it. Other cameras keep their default output. This does not change recording quality or the eufy app setting.",
-          "battery_two_way_audio": "Let you talk through battery cameras and doorbells that support it (needs the two-way audio preview feature in Home Assistant Labs). Their live view then uses the bridge's RTSP restream, which carries the talk channel, so the first view after the camera sleeps can take longer to start. Mains cameras that support talk get two-way audio without this."
+          "battery_two_way_audio": "Let you talk through battery cameras and doorbells that support it (needs the two-way audio preview feature in Home Assistant Labs). Their live view then uses the bridge's RTSP restream, which carries the talk channel, so the first view after the camera sleeps can take longer to start. Mains cameras that support talk get two-way audio without this.",
+          "live_codec": "Battery cameras play only over WebRTC, and most desktop browsers can't play H.265 there. H.264 uses the bridge's on-demand transcoded copy (costs CPU while watched). Needs a bridge that offers it; otherwise the native stream is used.",
+          "still_refresh_minutes": "Every this many minutes, wake each battery camera briefly for one fresh still, one camera at a time, so its picture stays current. Each refresh costs some battery; meant for solar cameras. 0 = off (the picture changes only on events or after a live view).",
+          "motion_still": "When a battery camera detects motion (or a person, a vehicle, ...), take one fresh picture from it, at most once a minute per camera. It is awake for the event anyway, so this costs little battery. The picture becomes the camera's Last screen, so its card shows the moment that mattered.",
+          "wired_still_refresh_seconds": "Every this many seconds, take one fresh picture from each wired camera lens (PoE, doorbell on a transformer), one lens at a time, skipping cameras someone is watching live. Set the camera's Snapshot policy to Stored so dashboards show these pictures without opening a live stream each: the NVR serves only a few streams at once. Each picture takes the NVR 5-7 s, so values under 15 count as 15. 0 = off.",
+          "package_doors": "The doorbell does not always report that a package was taken. When one of these doors is opened, the Package sensor goes off as well."
         }
       }
     }
@@ -336,6 +349,13 @@
       "options": {
         "default": "Default output",
         "1080p": "Full HD (1080p)"
+      }
+    },
+    "live_codec": {
+      "options": {
+        "native": "Native (as the camera sends it)",
+        "h264_battery": "H.264 for battery cameras",
+        "h264_all": "H.264 for all cameras"
       }
     }
   },

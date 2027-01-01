@@ -31,6 +31,39 @@ DEFAULT_LIVE_OUTPUT_RESOLUTION = "default"
 # backchannel, instead of its direct video-only feed.
 CONF_BATTERY_TWO_WAY_AUDIO = "battery_two_way_audio"
 
+# [fork] Which live source a camera hands Home Assistant: its native stream, or the
+# bridge's on-demand H.264 twin (`<id><h264Suffix>`), which browsers without H.265
+# WebRTC can play. Used only when the bridge advertises `h264Suffix`, so an upstream
+# bridge keeps the native stream.
+CONF_LIVE_CODEC = "live_codec"
+LIVE_CODEC_NATIVE = "native"
+LIVE_CODEC_H264_BATTERY = "h264_battery"
+LIVE_CODEC_H264_ALL = "h264_all"
+LIVE_CODEC_OPTIONS = [LIVE_CODEC_NATIVE, LIVE_CODEC_H264_BATTERY, LIVE_CODEC_H264_ALL]
+DEFAULT_LIVE_CODEC = LIVE_CODEC_H264_BATTERY
+
+# [fork] Every N minutes, wake each battery camera for one fresh still (0 = off).
+# Meant for solar cameras, whose tile otherwise shows the last event for hours.
+CONF_STILL_REFRESH = "still_refresh_minutes"
+DEFAULT_STILL_REFRESH_MIN = 0
+
+# [fork] Every N seconds, take one fresh still from each wired camera lens, one lens
+# at a time (0 = off). Lets dashboards show stored stills (snapshot policy "stored")
+# that stay current, instead of live cards that hold NVR streams open all day.
+CONF_WIRED_STILL_REFRESH = "wired_still_refresh_seconds"
+# [fork] Doors whose opening means a delivered package was brought in.
+CONF_PACKAGE_DOORS = "package_doors"
+# Dispatcher signal of the "Package picked up" button, one per doorbell serial.
+SIGNAL_PACKAGE_PICKED_UP = f"{DOMAIN}_package_picked_up_{{}}"
+DEFAULT_WIRED_STILL_REFRESH_SEC = 0
+# Shortest interval: one live still takes the NVR 5-7 s, so faster only queues up.
+MIN_WIRED_STILL_REFRESH_SEC = 15
+
+# [fork] When a battery camera detects motion (a person, a vehicle, ...), take one
+# fresh still from it: it is awake for the event anyway. At most once a minute.
+CONF_MOTION_STILL = "motion_still"
+DEFAULT_MOTION_STILL = True
+
 # Options: how often the bridge polls the cloud for device state (minutes).
 # Drives both the bridge's cloud poll (config.set) and how often HA reads it.
 CONF_POLL_INTERVAL = "poll_interval_minutes"

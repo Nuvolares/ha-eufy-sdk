@@ -11,6 +11,7 @@ from homeassistant.helpers.restore_state import RestoreEntity
 
 from .bespoke import BITFIELD_SWITCHES, NVR_DETECTION_GROUPS
 from .camera import h264_live_default
+from .const import CONF_LIVE_CODEC, DEFAULT_LIVE_CODEC, LIVE_CODEC_NATIVE
 from .entity import (
     EufySdkDeviceEntity,
     EufySdkPropertyEntity,
@@ -70,7 +71,15 @@ async def async_setup_entry(
     entities.extend(
         EufyH264LiveSwitch(coordinator, sn)
         for sn, dev in coordinator.data.items()
-        if dev.get("stream") and on_battery_power(dev)
+        if dev.get("stream")
+        and on_battery_power(dev)
+        # [fork] The live-codec option already picks the bridge's H.264 twin here, so
+        # the switch would do nothing.
+        and not (
+            dev.get("h264Suffix")
+            and entry.options.get(CONF_LIVE_CODEC, DEFAULT_LIVE_CODEC)
+            != LIVE_CODEC_NATIVE
+        )
     )
 
     # Anker Solix (separate account): a Solarbank's ambient light — a standalone switch

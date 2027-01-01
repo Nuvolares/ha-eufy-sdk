@@ -142,10 +142,10 @@ class OpticalLastScreenTests(unittest.IsolatedAsyncioTestCase):
             client, "rpc", new_callable=AsyncMock, return_value={"bytes": 12}
         ) as rpc:
             self.assertEqual(await client.take_screenshot("CAM1"), 12)
-            rpc.assert_awaited_once_with("screen.take", timeout=45, sn="CAM1")
+            rpc.assert_awaited_once_with("screen.take", timeout=75, sn="CAM1")
             rpc.reset_mock()
             self.assertEqual(await client.take_screenshot("CAM1", view=1), 12)
-            rpc.assert_awaited_once_with("screen.take", timeout=45, sn="CAM1", view=1)
+            rpc.assert_awaited_once_with("screen.take", timeout=75, sn="CAM1", view=1)
 
     async def test_platforms_create_two_optics_and_keep_primary_identity(self) -> None:
         record = {

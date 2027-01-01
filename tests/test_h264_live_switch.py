@@ -44,6 +44,20 @@ class H264LiveSwitchTests(IsolatedAsyncioTestCase):
         serials = [e._sn for e in added if isinstance(e, EufyH264LiveSwitch)]
         assert serials == [BATTERY]
 
+    async def test_not_offered_where_the_bridge_twin_is_used(self) -> None:
+        """[fork] The live-codec option already hands that camera out as H.264."""
+        coordinator = _coordinator()
+        coordinator.data[BATTERY]["h264Suffix"] = "_h264"
+        for codec, expected in (("h264_battery", []), ("native", [BATTERY])):
+            entry = SimpleNamespace(
+                runtime_data=SimpleNamespace(coordinator=coordinator, properties={}),
+                options={"live_codec": codec},
+            )
+            added: list = []
+            await switch.async_setup_entry(Mock(), entry, added.extend)
+            serials = [e._sn for e in added if isinstance(e, EufyH264LiveSwitch)]
+            assert serials == expected
+
     async def _added(self, coordinator: Mock, last: object) -> EufyH264LiveSwitch:
         entity = EufyH264LiveSwitch(coordinator, BATTERY)
         with (

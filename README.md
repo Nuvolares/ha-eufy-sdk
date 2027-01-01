@@ -1,5 +1,29 @@
 # ha-eufy-sdk
 
+> **Fork of [mega-yfue/ha-eufy-sdk](https://github.com/mega-yfue/ha-eufy-sdk) (`dev` branch).**
+> All credit for this integration, and for the
+> [`ha-eufy-sdk-bridge`](https://github.com/mega-yfue/ha-eufy-sdk-bridge) it relies on, goes to
+> [mega-yfue](https://github.com/mega-yfue) and the upstream contributors. This fork carries a few
+> changes on top of their work and stays under their MIT license. Please report anything not
+> related to them upstream.
+>
+> **What this fork changes:** it keeps every camera and optical view from `dev`, but restores the 0.4.0 availability rule for
+> sensors, locks, keypads and lights: they go offline only when eufy's `deviceStatus` says so, and
+> ignore the bridge's sticky `availability: unavailable` flag that knocked every HomeBase sensor
+> offline at once. Cameras/stations keep dev's logic, except a live stream / P2P session now beats
+> a stale `unavailable`. See `device_offline()` in `custom_components/eufy_sdk/entity.py`.
+>
+> It also adds a **Live view codec** option (default: H.264 for battery cameras), which plays H.265
+> cameras such as the eufyCam S3 Pro in browsers through the H.264 copy that the
+> [Nuvolares bridge add-on](https://github.com/Nuvolares/ha-eufy-sdk-addon) provides.
+>
+> **Versioning:** this fork has its own version numbers, starting at 1.0.0 (based on upstream `dev`
+> at 0.7.2). They don't follow upstream's.
+>
+> Install in HACS as a custom repository: `https://github.com/Nuvolares/ha-eufy-sdk` (Integration).
+> Same `eufy_sdk` domain, so remove the upstream HACS entry first; existing entities keep their IDs.
+
+
 [![HACS](https://img.shields.io/badge/HACS-Custom-41BDF5?logo=home-assistant&logoColor=white)](https://hacs.xyz)
 [![Validate](https://github.com/mega-yfue/ha-eufy-sdk/actions/workflows/validate.yml/badge.svg)](https://github.com/mega-yfue/ha-eufy-sdk/actions/workflows/validate.yml)
 [![Lint](https://github.com/mega-yfue/ha-eufy-sdk/actions/workflows/lint.yml/badge.svg)](https://github.com/mega-yfue/ha-eufy-sdk/actions/workflows/lint.yml)
@@ -131,6 +155,22 @@ recording downloads it from the station through the bridge, which takes a few se
 
 This requires the recordings API in
 [bridge PR #231](https://github.com/mega-yfue/ha-eufy-sdk-bridge/pull/231).
+
+## Fresh pictures for battery cameras
+
+A battery camera sleeps between events, so its card can show a picture that is hours old.
+Two things keep it current without waking it on a timer:
+
+- **Fresh picture on motion** (integration option, on by default): when a battery camera
+  detects motion, a person, a vehicle or a pet, the integration takes one picture from it,
+  at most once a minute per camera. The camera is awake for the event anyway. The picture
+  becomes the camera's **Last screen**, so its card shows the moment that mattered and the
+  Last screen entity says when.
+- **Take screenshot** button: one fresh picture on demand. The bridge (add-on 1.4.4 or newer)
+  gives a camera slow to wake a second, longer try.
+
+**Refresh battery camera stills (minutes)** still exists for a timed refresh, but each round
+wakes every battery camera, night included, so it is off by default.
 
 ## Migrating from `fuatakgun/eufy_security`
 

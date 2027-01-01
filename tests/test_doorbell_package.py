@@ -2,7 +2,7 @@
 
 import unittest
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, Mock
+from unittest.mock import AsyncMock, Mock, patch
 
 from custom_components.eufy_sdk import binary_sensor
 from custom_components.eufy_sdk.const import EVENT_TYPE
@@ -62,5 +62,36 @@ class DoorbellPackageTests(unittest.IsolatedAsyncioTestCase):
         self.sensor.async_get_last_state = AsyncMock(
             return_value=SimpleNamespace(state="on")
         )
-        await self.sensor.async_added_to_hass()
+        self.sensor.coordinator.config_entry.options = {"package_doors": ["lock.x"]}
+        with (
+            patch.object(binary_sensor, "async_dispatcher_connect") as signal,
+            patch.object(binary_sensor, "async_track_state_change_event") as doors,
+        ):
+            await self.sensor.async_added_to_hass()
+        self.assertIn(DOORBELL, signal.call_args.args[1])
+        self.assertEqual(doors.call_args.args[1], ["lock.x"])
         self.assertTrue(self.sensor.is_on)
+
+    def test_the_button_and_an_opened_door_clear_it(self):
+        def door(old: str | None, new: str | None) -> SimpleNamespace:
+            def state(value: str | None) -> SimpleNamespace | None:
+                return value and SimpleNamespace(state=value)
+
+            return SimpleNamespace(
+                data={"old_state": state(old), "new_state": state(new)}
+            )
+
+        self.sensor._picked_up()
+        self.sensor.async_write_ha_state.assert_not_called()
+        self.sensor._handle_event(push("packageDelivered"))
+        for old, new in (("unavailable", "on"), ("on", "off"), (None, "on")):
+            self.sensor._handle_door(door(old, new))
+            self.assertTrue(self.sensor.is_on)
+        self.sensor._handle_door(door("off", "on"))
+        self.assertFalse(self.sensor.is_on)
+        self.sensor._handle_event(push("packageDelivered"))
+        self.sensor._handle_door(door("locked", "unlocked"))
+        self.assertFalse(self.sensor.is_on)
+        self.sensor._handle_event(push("packageDelivered"))
+        self.sensor._picked_up()
+        self.assertFalse(self.sensor.is_on)

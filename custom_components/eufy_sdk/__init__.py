@@ -38,7 +38,9 @@ from .const import (
 from .coordinator import EufySdkDataUpdateCoordinator
 from .data import EufySdkData
 from .image_vault import apply_image_vault
+from .motion_still import async_setup_motion_still
 from .property_sync import apply_property_changed_event
+from .still_refresh import async_setup_still_refresh
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -191,7 +193,7 @@ def _forget_recordings(entry: EufySdkConfigEntry, evt: dict) -> None:
         entry.runtime_data.recordings.clear()
 
 
-async def async_setup_entry(hass: HomeAssistant, entry: EufySdkConfigEntry) -> bool:
+async def async_setup_entry(hass: HomeAssistant, entry: EufySdkConfigEntry) -> bool:  # noqa: PLR0915
     """Set up eufy_sdk from a config entry."""
     poll_min = entry.options.get(CONF_POLL_INTERVAL, DEFAULT_POLL_INTERVAL_MIN)
     coordinator = EufySdkDataUpdateCoordinator(
@@ -291,6 +293,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: EufySdkConfigEntry) -> b
     entry.runtime_data.properties = properties
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    async_setup_still_refresh(hass, entry)
+    async_setup_motion_still(hass, entry)
     return True
 
 

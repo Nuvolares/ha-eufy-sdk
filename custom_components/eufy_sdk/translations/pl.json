@@ -53,6 +53,9 @@
       },
       "take_screenshot_view": {
         "name": "Zrób zrzut ekranu (View {view})"
+      },
+      "package_picked_up": {
+        "name": "Paczka odebrana"
       }
     },
     "event": {
@@ -265,12 +268,22 @@
           "poll_interval_minutes": "Interwał odpytywania chmury (minuty)",
           "soc_refresh_seconds": "Odświeżanie limitów SOC Solarbanka (sekundy)",
           "live_output_resolution": "Rozdzielczość obrazu na żywo",
-          "battery_two_way_audio": "Dwukierunkowe audio w kamerach na baterię"
+          "battery_two_way_audio": "Dwukierunkowe audio w kamerach na baterię",
+          "live_codec": "Kodek podglądu na żywo",
+          "still_refresh_minutes": "Odświeżanie zdjęć kamer na baterie (minuty)",
+          "motion_still": "Świeże zdjęcie przy ruchu",
+          "wired_still_refresh_seconds": "Odświeżanie zdjęć kamer przewodowych (sekundy)",
+          "package_doors": "Drzwi kasujące alert o paczce"
         },
         "data_description": {
           "soc_refresh_seconds": "Jak często HA ponownie odczytuje z chmury limity rozładowania/ładowania Solarbanka, aby zmiana wprowadzona w aplikacji była widoczna na suwakach. Dotyczy tylko posiadaczy Solarbanka.",
           "live_output_resolution": "Używaj Full HD dla źródeł obrazu, które je udostępniają. Pozostałe kamery zachowują domyślną rozdzielczość. Nie zmienia to jakości nagrywania ani ustawienia w aplikacji eufy.",
-          "battery_two_way_audio": "Pozwala mówić przez kamery i dzwonki na baterię, które to obsługują (wymaga funkcji podglądu dwukierunkowego audio w Home Assistant Labs). Podgląd na żywo korzysta wtedy z restreamu RTSP mostka, który przenosi kanał mowy, więc pierwszy podgląd po uśpieniu kamery może uruchamiać się dłużej. Kamery zasilane z sieci, które obsługują mowę, mają dwukierunkowe audio bez tej opcji."
+          "battery_two_way_audio": "Pozwala mówić przez kamery i dzwonki na baterię, które to obsługują (wymaga funkcji podglądu dwukierunkowego audio w Home Assistant Labs). Podgląd na żywo korzysta wtedy z restreamu RTSP mostka, który przenosi kanał mowy, więc pierwszy podgląd po uśpieniu kamery może uruchamiać się dłużej. Kamery zasilane z sieci, które obsługują mowę, mają dwukierunkowe audio bez tej opcji.",
+          "live_codec": "Kamery na baterie działają tylko przez WebRTC, a większość przeglądarek na komputerze nie odtwarza tam H.265. H.264 korzysta z kopii transkodowanej na żądanie przez mostek (obciąża procesor podczas oglądania). Wymaga mostka, który ją udostępnia; w przeciwnym razie używany jest strumień natywny.",
+          "still_refresh_minutes": "Co tyle minut każda kamera na baterie jest na chwilę wybudzana po jedno świeże zdjęcie, po jednej kamerze naraz, aby jej obraz był aktualny. Każde odświeżenie zużywa trochę baterii; przeznaczone dla kamer solarnych. 0 = wyłączone (obraz zmienia się tylko przy zdarzeniach lub po podglądzie na żywo).",
+          "motion_still": "Gdy kamera na baterie wykryje ruch (osobę, pojazd, ...), pobierz z niej jedno świeże zdjęcie, najwyżej raz na minutę na kamerę. Kamera i tak jest wtedy wybudzona, więc kosztuje to mało baterii. Zdjęcie staje się ostatnim ekranem kamery, więc jej karta pokazuje ważny moment.",
+          "wired_still_refresh_seconds": "Co tyle sekund pobierz jedno świeże zdjęcie z każdego obiektywu kamery przewodowej (PoE, dzwonek na transformatorze), po jednym obiektywie naraz, pomijając kamery oglądane właśnie na żywo. Ustaw Źródło zdjęcia kamery na Zapisany obraz, aby pulpity pokazywały te zdjęcia bez otwierania osobnego strumienia na żywo: NVR obsługuje naraz tylko kilka strumieni. Każde zdjęcie zajmuje NVR 5-7 s, więc wartości poniżej 15 liczą się jako 15. 0 = wyłączone.",
+          "package_doors": "Dzwonek nie zawsze zgłasza odebranie paczki. Otwarcie jednych z tych drzwi również wyłącza czujnik Paczka."
         }
       }
     }
@@ -336,6 +349,13 @@
       "options": {
         "default": "Domyślna rozdzielczość",
         "1080p": "Full HD (1080p)"
+      }
+    },
+    "live_codec": {
+      "options": {
+        "native": "Natywny (tak, jak wysyła kamera)",
+        "h264_battery": "H.264 dla kamer na baterie",
+        "h264_all": "H.264 dla wszystkich kamer"
       }
     }
   },

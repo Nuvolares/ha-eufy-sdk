@@ -19,16 +19,26 @@ from .const import (
     CONF_BATTERY_TWO_WAY_AUDIO,
     CONF_GO2RTC_RTSP_PORT,
     CONF_HOST,
+    CONF_LIVE_CODEC,
     CONF_LIVE_OUTPUT_RESOLUTION,
+    CONF_MOTION_STILL,
+    CONF_PACKAGE_DOORS,
     CONF_POLL_INTERVAL,
     CONF_PORT,
     CONF_SOC_REFRESH,
+    CONF_STILL_REFRESH,
+    CONF_WIRED_STILL_REFRESH,
     DEFAULT_GO2RTC_RTSP_PORT,
+    DEFAULT_LIVE_CODEC,
     DEFAULT_LIVE_OUTPUT_RESOLUTION,
+    DEFAULT_MOTION_STILL,
     DEFAULT_POLL_INTERVAL_MIN,
     DEFAULT_PORT,
     DEFAULT_SOC_REFRESH_SEC,
+    DEFAULT_STILL_REFRESH_MIN,
+    DEFAULT_WIRED_STILL_REFRESH_SEC,
     DOMAIN,
+    LIVE_CODEC_OPTIONS,
     LOGGER,
 )
 
@@ -517,6 +527,17 @@ class EufySdkOptionsFlow(config_entries.OptionsFlowWithReload):
         resolution = self.config_entry.options.get(
             CONF_LIVE_OUTPUT_RESOLUTION, DEFAULT_LIVE_OUTPUT_RESOLUTION
         )
+        live_codec = self.config_entry.options.get(CONF_LIVE_CODEC, DEFAULT_LIVE_CODEC)
+        still_refresh = self.config_entry.options.get(
+            CONF_STILL_REFRESH, DEFAULT_STILL_REFRESH_MIN
+        )
+        motion_still = self.config_entry.options.get(
+            CONF_MOTION_STILL, DEFAULT_MOTION_STILL
+        )
+        wired_still_refresh = self.config_entry.options.get(
+            CONF_WIRED_STILL_REFRESH, DEFAULT_WIRED_STILL_REFRESH_SEC
+        )
+        package_doors = self.config_entry.options.get(CONF_PACKAGE_DOORS, [])
         return self.async_show_form(
             step_id="init",
             data_schema=vol.Schema(
@@ -535,6 +556,53 @@ class EufySdkOptionsFlow(config_entries.OptionsFlowWithReload):
                             CONF_BATTERY_TWO_WAY_AUDIO, False
                         ),
                     ): selector.BooleanSelector(),
+                    vol.Required(
+                        CONF_LIVE_CODEC, default=live_codec
+                    ): selector.SelectSelector(
+                        selector.SelectSelectorConfig(
+                            options=LIVE_CODEC_OPTIONS,
+                            translation_key="live_codec",
+                        )
+                    ),
+                    vol.Required(
+                        CONF_STILL_REFRESH, default=still_refresh
+                    ): selector.NumberSelector(
+                        selector.NumberSelectorConfig(
+                            min=0,
+                            max=1440,
+                            step=1,
+                            unit_of_measurement="min",
+                            mode=selector.NumberSelectorMode.BOX,
+                        ),
+                    ),
+                    vol.Required(
+                        CONF_MOTION_STILL, default=motion_still
+                    ): selector.BooleanSelector(),
+                    vol.Required(
+                        CONF_WIRED_STILL_REFRESH, default=wired_still_refresh
+                    ): selector.NumberSelector(
+                        selector.NumberSelectorConfig(
+                            min=0,
+                            max=3600,
+                            step=5,
+                            unit_of_measurement="s",
+                            mode=selector.NumberSelectorMode.BOX,
+                        ),
+                    ),
+                    vol.Optional(
+                        CONF_PACKAGE_DOORS, default=package_doors
+                    ): selector.EntitySelector(
+                        selector.EntitySelectorConfig(
+                            filter=[
+                                {
+                                    "domain": "binary_sensor",
+                                    "device_class": ["door", "opening"],
+                                },
+                                {"domain": "lock"},
+                            ],
+                            multiple=True,
+                        ),
+                    ),
                     vol.Required(
                         CONF_POLL_INTERVAL, default=current_poll_interval
                     ): selector.NumberSelector(
